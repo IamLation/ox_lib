@@ -2,14 +2,20 @@ import { uuid as UUID } from "@overextended/ox_lib/uuid";
 import { Character } from "../character/server";
 import { KvpStore } from "../../database/server/kvp";
 import { db, type UserRow, type CharacterRow } from "../../database/server/sqlite";
+import type { UserBan, UserBanFilter } from "@overextended/ox_lib/remote-class";
 import { SELECT_UUID, UPDATE_UUID } from "framework";
 import { oxmysql } from "@overextended/oxmysql";
 import { framework } from "framework/common";
 import { Player, Remote, RemoteClassProvider } from "@overextended/ox_lib/index";
 
 const SV_LAN = GetConvarBool("SV_LAN", false);
+const banDateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
 
-function GetPlayerLicense(playerId: string | number) {
+export function GetPlayerLicense(playerId: string | number) {
   const license = GetPlayerIdentifierByType(playerId as string, "license");
 
   if (license) return license;
@@ -142,7 +148,7 @@ export class User extends RemoteClassProvider {
     User.active.set(this.license, this);
     User.playerIds.set(playerId, this);
 
-    void player.setr("userId", this.id).catch(console.error);
+    player.setr("userId", this.id);
 
     if (User.getOnline(playerId) === this) emit("userSessionStart", playerId, this.id);
   }
@@ -207,8 +213,8 @@ export class User extends RemoteClassProvider {
     const instance = new Character(character.id, character.user_id, character.uuid);
     this.character = instance;
 
-    void player.sets("uuid", character.uuid).catch(console.error);
-    void player.setr("charId", character.id).catch(console.error);
+    player.sets("uuid", character.uuid);
+    player.setr("charId", character.id);
 
     emit("characterLoaded", this.playerId, this.id, character.id);
 
@@ -226,6 +232,85 @@ export class User extends RemoteClassProvider {
   public addCharacter(uuid: string) {
     return db.get<CharacterRow>`INSERT INTO character(user_id, uuid, last_seen) VALUES (${this.id}, uuid_to_blob(${uuid}), unixepoch()) RETURNING id`!
       .id;
+  }
+
+  @Remote
+  public isBanned() {
+    return !!db.get`
+      SELECT 1
+      FROM user_bans
+      WHERE user_id = ${this.id}
+        AND (expires_at IS NULL OR expires_at > unixepoch())
+      LIMIT 1
+    `;
+  }
+
+  @Remote
+  public getBans(filter: UserBanFilter | number = "all") {
+    if (filter !== "all" && filter !== "active" && !(typeof filter === "number" && Number.isSafeInteger(filter))) {
+      throw new TypeError("Expected 'all', 'active', or a whole-number ban record limit.");
+    }
+
+    const limit = typeof filter === "number" ? filter : -1;
+
+    return db.all<UserBan>`
+      SELECT user_id, reason, banned_at, expires_at FROM user_bans
+      WHERE user_id = ${this.id}
+        AND (${filter === "active" ? 1 : 0} = 0 OR expires_at IS NULL OR expires_at > unixepoch())
+      ORDER BY banned_at DESC, rowid DESC
+      LIMIT ${limit}
+    `;
+  }
+
+  public formatBanMessage(): string | undefined {
+    const bans = this.getBans("active");
+    const [latestBan] = bans;
+
+    if (!latestBan) return;
+
+    const issuedAt = banDateFormat.format(latestBan.banned_at * 1000);
+    const summary =
+      bans.length === 1
+        ? `You have been banned.\nBan issued on ${issuedAt} UTC.`
+        : `You have ${bans.length} active bans.\nMost recent ban issued on ${issuedAt} UTC.`;
+
+    let expiresAt = 0;
+
+    for (const ban of bans) {
+      if (ban.expires_at === null) return `${summary}\nYour ban is permanent.`;
+
+      expiresAt = Math.max(expiresAt, ban.expires_at);
+    }
+
+    return `${summary}\nYour ban expires on ${banDateFormat.format(expiresAt * 1000)} UTC.`;
+  }
+
+  @Remote
+  public ban(duration: string | null = null, reason: string | null = null) {
+    const result = db.run`
+      WITH ban_times AS (
+        SELECT unixepoch() AS banned_at, unixepoch('now', ${duration}) AS expires_at
+      )
+      INSERT INTO user_bans (user_id, reason, banned_at, expires_at)
+      SELECT ${this.id}, ${reason}, banned_at, expires_at FROM ban_times
+      WHERE ${duration} IS NULL OR expires_at > banned_at
+    `;
+
+    if (!result.changes) throw new RangeError(`Ban duration for User<${this.id}> was invalid (received ${duration}).`);
+
+    if (this.playerId) DropPlayer(this.playerId as any, this.formatBanMessage() ?? "You have been banned.");
+  }
+
+  @Remote
+  public unban() {
+    const result = db.run`
+      UPDATE user_bans
+      SET expires_at = unixepoch()
+      WHERE user_id = ${this.id}
+        AND (expires_at IS NULL OR expires_at > unixepoch())
+    `;
+
+    return result.changes > 0;
   }
 }
 

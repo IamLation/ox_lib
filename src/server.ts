@@ -2,6 +2,7 @@ import "./common";
 import "database";
 import "anticheese";
 import "version";
+import "session";
 import { User } from "@overextended/ox_lib/remote-class";
 import { Player } from "@overextended/ox_lib/game/Player";
 
