@@ -19,6 +19,10 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
     user.addTokens(getPlayerTokens(playerId));
 
     failureReason = user.formatBanMessage();
+
+    if (user.playerId) {
+      DropPlayer(user.playerId as any, "Your account signed in from a new location.");
+    }
   } catch (error) {
     failureReason = "Unable to verify your account. Please try again.";
 
