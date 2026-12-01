@@ -7,13 +7,20 @@ import { SELECT_UUID, UPDATE_UUID } from "framework";
 import { oxmysql } from "@overextended/oxmysql";
 import { framework } from "framework/common";
 import { Player, Remote, RemoteClassProvider } from "@overextended/ox_lib/index";
+import { SV_LAN } from "convars";
 
-const SV_LAN = GetConvarBool("SV_LAN", false);
 const banDateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "long",
   timeStyle: "short",
   timeZone: "UTC",
 });
+
+const banUserIdsSql = `
+  SELECT ?1
+  UNION ALL
+  SELECT user_id FROM user_tokens
+  WHERE token IN (SELECT token FROM user_tokens WHERE user_id = ?1)
+`;
 
 export function GetPlayerLicense(playerId: string | number) {
   const license = GetPlayerIdentifierByType(playerId as string, "license");
@@ -240,13 +247,18 @@ export class User extends RemoteClassProvider {
 
   @Remote
   public isBanned() {
-    return !!db.get`
-      SELECT 1
-      FROM user_bans
-      WHERE user_id = ${this.id}
-        AND (expires_at IS NULL OR expires_at > unixepoch())
-      LIMIT 1
-    `;
+    const result = db.get<{ banned: number }>(
+      `
+      SELECT EXISTS (
+        SELECT 1 FROM user_bans
+        WHERE user_id IN (${banUserIdsSql})
+          AND (expires_at IS NULL OR expires_at > unixepoch())
+      ) AS banned
+      `,
+      this.id,
+    );
+
+    return result?.banned === 1;
   }
 
   @Remote
@@ -257,13 +269,18 @@ export class User extends RemoteClassProvider {
 
     const limit = typeof filter === "number" ? filter : -1;
 
-    return db.all<UserBan>`
+    return db.all<UserBan>(
+      `
       SELECT user_id, reason, banned_at, expires_at FROM user_bans
-      WHERE user_id = ${this.id}
-        AND (${filter === "active" ? 1 : 0} = 0 OR expires_at IS NULL OR expires_at > unixepoch())
+      WHERE user_id IN (${banUserIdsSql})
+        AND (?2 = 0 OR expires_at IS NULL OR expires_at > unixepoch())
       ORDER BY banned_at DESC, rowid DESC
-      LIMIT ${limit}
-    `;
+      LIMIT ?3
+      `,
+      this.id,
+      filter === "active" ? 1 : 0,
+      limit,
+    );
   }
 
   public formatBanMessage(): string | undefined {

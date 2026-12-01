@@ -18,9 +18,7 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
     const user = User.fromLicense(GetPlayerLicense(playerId));
     user.addTokens(getPlayerTokens(playerId));
 
-    if (user.isBanned()) {
-      failureReason = user.formatBanMessage();
-    }
+    failureReason = user.formatBanMessage();
   } catch (error) {
     failureReason = "Unable to verify your account. Please try again.";
 
