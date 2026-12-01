@@ -1,5 +1,6 @@
 import { sleep, waitFor } from "@overextended/ox_lib/utils";
 import { GetPlayerLicense, User } from "../classes/user/server";
+import { Character } from "classes/character";
 
 interface ConnectionDeferrals {
   defer(): void;
@@ -57,5 +58,6 @@ setTimeout(() => {
     if (User.getOnline(playerId)) continue;
 
     User.setOnline(playerId);
+    Character.setOnline(playerId, -1);
   }
 }, 500);

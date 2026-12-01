@@ -1,11 +1,6 @@
-import { uuid as UUID } from "@overextended/ox_lib/uuid";
-import { Character } from "../character/server";
 import { KvpStore } from "../../database/server/kvp";
-import { db, type UserRow, type CharacterRow } from "../../database/server/sqlite";
+import { db, type UserRow } from "../../database/server/sqlite";
 import type { UserBan, UserBanFilter } from "@overextended/ox_lib/remote-class";
-import { SELECT_UUID, UPDATE_UUID } from "framework";
-import { oxmysql } from "@overextended/oxmysql";
-import { framework } from "framework/common";
 import { Player, Remote, RemoteClassProvider } from "@overextended/ox_lib/index";
 import { SV_LAN } from "convars";
 
@@ -43,10 +38,8 @@ export class User extends RemoteClassProvider {
   private static playerIds = new Map<number, User>();
   private static kvp = new KvpStore("user");
 
-  static override fromId(id: string | number) {
-    const userId = Number(id);
-
-    if (!Number.isSafeInteger(userId) || userId < 1) throw new Error(`Invalid User identifier '${id}'.`);
+  static override fromId(userId: string | number) {
+    if (!userId) throw new Error(`Invalid User identifier '${userId}'.`);
 
     const user = User.getCached(userId);
 
@@ -56,7 +49,7 @@ export class User extends RemoteClassProvider {
       SELECT license FROM user WHERE id = ${userId}
     `?.license;
 
-    if (!license) throw new Error(`User<${id}> does not exist.`);
+    if (!license) throw new Error(`User<${userId}> does not exist.`);
 
     return User.load(license);
   }
@@ -68,7 +61,7 @@ export class User extends RemoteClassProvider {
 
     const id = db.get<{ id: number }>`SELECT id FROM user WHERE license = ${license}`?.id;
 
-    return (id === undefined ? undefined : User.getCached(id)) ?? User.load(license);
+    return (id ? User.getCached(id) : undefined) ?? User.load(license);
   }
 
   private static load(license: string) {
@@ -120,43 +113,17 @@ export class User extends RemoteClassProvider {
 
     if (!user) return;
 
-    const { character } = user;
     delete user.playerId;
-    delete user.character;
-    if (User.active.get(user.license) === user) User.active.delete(user.license);
-    if (User.getOnline(playerId) === user) User.playerIds.delete(playerId);
-
-    if (character) emit("characterUnloaded", playerId, user.id, character.id);
+    User.active.delete(user.license);
+    User.playerIds.delete(playerId);
 
     emit("userSessionEnd", playerId, user.id);
-  }
-
-  static async fromFramework(playerId: number, identifier: string | number) {
-    const user = User.setOnline(playerId);
-
-    await oxmysql.awaitConnection();
-    if (User.getOnline(playerId) !== user) return;
-
-    let uuid: string | null = await oxmysql.scalar(SELECT_UUID, [identifier]);
-    if (User.getOnline(playerId) !== user) return;
-
-    if (!uuid) {
-      await oxmysql.update(UPDATE_UUID, [UUID.generate(), identifier]);
-      uuid = await oxmysql.scalar(SELECT_UUID, [identifier]);
-
-      $DEBUG: console.debug(`Generated UUID ${uuid} for ${framework.name} character (${identifier}).`);
-    }
-
-    if (!uuid || User.getOnline(playerId) !== user) return;
-
-    user.setCharacter(uuid);
   }
 
   @Remote("id")
   public readonly id: number;
   @Remote
   public readonly license: string;
-  public character?: Character;
   public playerId?: number;
 
   private constructor(license: string, id: number) {
@@ -184,60 +151,8 @@ export class User extends RemoteClassProvider {
     return User.kvp.get(this.id, ...keys);
   }
 
-  public setCharacter(charId: number | string | null): Character | null {
-    if (!this.playerId) throw new Error(`Cannot set character for offline users.`);
-
-    if (!charId) {
-      const character = this.character;
-
-      if (!character) return null;
-
-      delete this.character;
-      emit("characterUnloaded", this.playerId, this.id, character.id);
-
-      return null;
-    } else if (typeof charId === "string") {
-      const id =
-        (db.get`SELECT id FROM character WHERE uuid = uuid_to_blob(${charId})`?.id as number) ??
-        this.addCharacter(charId);
-
-      return this.setCharacter(id);
-    } else if (charId === -1) {
-      const id = db.get`SELECT id FROM character WHERE user_id = ${this.id} ORDER BY last_seen DESC LIMIT 1`
-        ?.id as number;
-
-      return this.setCharacter(id);
-    }
-
-    if (!charId) return this.setCharacter(this.addCharacter(UUID.generate()));
-
-    const character = this.getCharacter(charId);
-
-    if (!character) throw new Error(`User<${this.id}> does not own Character<${charId}>.`);
-
-    const player = Player.fromId(this.playerId);
-    const instance = new Character(character.id, character.user_id, character.uuid);
-    this.character = instance;
-
-    player.sets("uuid", character.uuid);
-    player.setr("charId", character.id);
-
-    emit("characterLoaded", this.playerId, this.id, character.id);
-
-    return instance;
-  }
-
-  public getCharacter(charId: number) {
-    return db.get<CharacterRow>`SELECT *, uuid_from_blob(uuid) as uuid FROM character WHERE user_id = ${this.id} AND id = ${charId}`;
-  }
-
-  public getCharacters() {
-    return db.all<CharacterRow>`SELECT *, uuid_from_blob(uuid) as uuid FROM character WHERE user_id = ${this.id}`;
-  }
-
-  public addCharacter(uuid: string) {
-    return db.get<CharacterRow>`INSERT INTO character(user_id, uuid, last_seen) VALUES (${this.id}, uuid_to_blob(${uuid}), unixepoch()) RETURNING id`!
-      .id;
+  public getCharacterIds() {
+    return db.all<{ id: number }>`SELECT id FROM character WHERE user_id = ${this.id} ORDER BY id`.map(({ id }) => id);
   }
 
   @Remote
