@@ -81,7 +81,11 @@ export class User extends RemoteClassProvider {
     return User.intern(id, () => new User(license, id));
   }
 
-  static fromPlayerId(playerId: number) {
+  static getOnline(playerId: number) {
+    return User.playerIds.get(playerId);
+  }
+
+  static setOnline(playerId: number) {
     if (!Number.isSafeInteger(playerId) || playerId < 1) throw new Error(`Invalid player ID '${playerId}'.`);
 
     const online = User.getOnline(playerId);
@@ -89,16 +93,46 @@ export class User extends RemoteClassProvider {
     if (online) return online;
 
     const user = User.fromLicense(GetPlayerLicense(playerId));
-    user.setOnline(playerId);
+
+    if (user.playerId) User.setOffline(user.playerId);
+
+    if (User.getOnline(playerId) === user) return user;
+
+    if (user.playerId || User.getOnline(playerId)) {
+      throw new Error(`Session changed while setting User<${user.id}> online for player ${playerId}.`);
+    }
+
+    const player = Player.fromId(playerId);
+
+    user.playerId = playerId;
+    User.active.set(user.license, user);
+    User.playerIds.set(playerId, user);
+
+    player.setr("userId", user.id);
+
+    if (User.getOnline(playerId) === user) emit("userSessionStart", playerId, user.id);
+
     return user;
   }
 
-  static getOnline(playerId: number) {
-    return User.playerIds.get(playerId);
+  static setOffline(playerId: number) {
+    const user = User.getOnline(playerId);
+
+    if (!user) return;
+
+    const { character } = user;
+    delete user.playerId;
+    delete user.character;
+    if (User.active.get(user.license) === user) User.active.delete(user.license);
+    if (User.getOnline(playerId) === user) User.playerIds.delete(playerId);
+
+    if (character) emit("characterUnloaded", playerId, user.id, character.id);
+
+    emit("userSessionEnd", playerId, user.id);
   }
 
   static async fromFramework(playerId: number, identifier: string | number) {
-    const user = User.fromPlayerId(playerId);
+    const user = User.setOnline(playerId);
 
     await oxmysql.awaitConnection();
     if (User.getOnline(playerId) !== user) return;
@@ -138,45 +172,6 @@ export class User extends RemoteClassProvider {
       INSERT OR IGNORE INTO user_tokens (user_id, token, last_seen)
       SELECT ${this.id}, value, unixepoch() FROM json_each(${JSON.stringify(tokens)})
     `;
-  }
-
-  public setOnline(playerId: number) {
-    if (!Number.isSafeInteger(playerId) || playerId < 1) throw new Error(`Invalid player ID '${playerId}'.`);
-    if (this.playerId === playerId) return;
-
-    const player = Player.fromId(playerId);
-
-    this.setOffline();
-    const previous = User.getOnline(playerId);
-    if (previous !== this) previous?.setOffline();
-
-    if (this.playerId === playerId) return;
-    if (this.playerId !== undefined || User.getOnline(playerId)) {
-      throw new Error(`Session changed while setting User<${this.id}> online for player ${playerId}.`);
-    }
-
-    this.playerId = playerId;
-    User.active.set(this.license, this);
-    User.playerIds.set(playerId, this);
-
-    player.setr("userId", this.id);
-
-    if (User.getOnline(playerId) === this) emit("userSessionStart", playerId, this.id);
-  }
-
-  public setOffline() {
-    const { playerId, character } = this;
-
-    if (playerId === undefined) return;
-
-    delete this.playerId;
-    delete this.character;
-    if (User.active.get(this.license) === this) User.active.delete(this.license);
-    if (User.getOnline(playerId) === this) User.playerIds.delete(playerId);
-
-    if (character) emit("characterUnloaded", playerId, this.id, character.id);
-
-    emit("userSessionEnd", playerId, this.id);
   }
 
   @Remote

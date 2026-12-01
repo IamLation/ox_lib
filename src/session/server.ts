@@ -1,4 +1,4 @@
-import { sleep } from "@overextended/ox_lib/utils";
+import { sleep, waitFor } from "@overextended/ox_lib/utils";
 import { GetPlayerLicense, User } from "../classes/user/server";
 
 interface ConnectionDeferrals {
