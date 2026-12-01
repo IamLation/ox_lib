@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS "user_tokens" (
   "user_id" INTEGER NOT NULL,
   "token" TEXT NOT NULL,
   "last_seen" TIMESTAMP NOT NULL,
-  PRIMARY KEY("user_id"),
+  PRIMARY KEY("token", "user_id"),
   FOREIGN KEY ("user_id") REFERENCES "user"("id") ON UPDATE CASCADE ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS "user_bans" (
