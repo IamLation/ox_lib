@@ -30,11 +30,10 @@ export class Character extends RemoteClassProvider {
     return Character.intern(row.id, () => new Character(row.id, row.user_id, row.uuid));
   }
 
+  static setOnline(playerId: number, uuid: string): Character | null;
+  static setOnline(playerId: number, charId: number): Character | null;
   static setOnline(playerId: number, charId: number | string): Character | null {
-    const user = User.getOnline(playerId);
-
-    if (!user) throw new Error(`Cannot set character for offline player ${playerId}.`);
-
+    const user = User.getOnline(playerId) || User.setOnline(playerId);
     let id: number | undefined = typeof charId === "number" ? charId : undefined;
 
     if (typeof charId === "string") {
@@ -94,6 +93,10 @@ export class Character extends RemoteClassProvider {
   }
 
   static async fromFramework(playerId: number, identifier: string | number) {
+    if (!framework.name) {
+      throw new Error(`Cannot load character, no framework adapter is available.`);
+    }
+
     await oxmysql.awaitConnection();
 
     let uuid = await oxmysql.scalar<string | null>(SELECT_UUID, [identifier]);
@@ -141,3 +144,7 @@ export class Character extends RemoteClassProvider {
 Character.register();
 
 on("userSessionEnd", Character.setOffline);
+
+if (!framework.name) {
+  on("userSessionStart", (playerId: number) => Character.setOnline(playerId, -1));
+}

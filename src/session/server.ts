@@ -2,6 +2,7 @@ import { sleep, waitFor } from "@overextended/ox_lib/utils";
 import { GetPlayerLicense, User } from "../classes/user/server";
 import { Character } from "classes/character";
 import Locale from "common/locale";
+import { framework } from "framework/common";
 
 interface ConnectionDeferrals {
   defer(): void;
@@ -59,6 +60,7 @@ setTimeout(() => {
     if (User.getOnline(playerId)) continue;
 
     User.setOnline(playerId);
-    Character.setOnline(playerId, -1);
+
+    if (framework.name) Character.setOnline(playerId, -1);
   }
 }, 500);
