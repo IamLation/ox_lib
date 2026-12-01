@@ -1,4 +1,4 @@
-import { createLocales } from "@overextended/ox_lib";
+import { createLocales } from "../../package/common/locale";
 
 const Locale = createLocales<typeof import("../../locales/en.json")>();
 

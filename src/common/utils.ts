@@ -1,4 +1,4 @@
-import { cache } from "@overextended/ox_lib/common";
+import { cache } from "../../package/common/cache";
 
 export function LoadFile<T extends keyof Public>(path: T): Public[T] {
   path = path.replace("public/", "dist/") as T;

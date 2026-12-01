@@ -1,8 +1,13 @@
 import "./common";
+import "./common/config";
+import "./common/locale";
 import "database";
 import "anticheese";
 import "version";
 import "session";
+import "classes/character";
+import "classes/user";
+import "framework";
 import { User } from "@overextended/ox_lib/remote-class";
 import { Player } from "@overextended/ox_lib/game/Player";
 

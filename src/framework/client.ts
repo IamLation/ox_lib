@@ -1,1 +1,1 @@
-import { framework } from "./common";
+import "./common";

@@ -34,3 +34,28 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
 
   deferrals.done();
 });
+
+on("playerJoining", async () => {
+  const playerId = source;
+
+  await sleep(20000);
+
+  const joined = await waitFor(() => {
+    if (!DoesPlayerExist(playerId as any)) return false;
+    if (GetPlayerPed(playerId as any)) return true;
+  }, 1000).catch(() => false);
+
+  if (joined) User.setOnline(playerId);
+});
+
+on("playerDropped", () => User.setOffline(source));
+
+setTimeout(() => {
+  for (const id of getPlayers()) {
+    const playerId = +id;
+
+    if (User.getOnline(playerId)) continue;
+
+    User.setOnline(playerId);
+  }
+}, 500);

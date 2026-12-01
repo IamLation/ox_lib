@@ -11,7 +11,7 @@ interface EventBucket {
 function createEventRateLimiter({ perSecond, burst }: RateLimit) {
   const buckets = new Map<number, EventBucket>();
 
-  on("playerDropped", () => buckets.delete(+source));
+  on("playerDropped", () => buckets.delete(source));
 
   return (playerId: number): boolean => {
     const now = Date.now();
