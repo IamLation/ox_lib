@@ -16,6 +16,7 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
 
   try {
     const user = User.fromLicense(GetPlayerLicense(playerId));
+    user.addTokens(getPlayerTokens(playerId));
 
     if (user.isBanned()) {
       failureReason = user.formatBanMessage();

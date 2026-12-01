@@ -124,14 +124,18 @@ export class User extends RemoteClassProvider {
     this.license = license;
   }
 
+  public addTokens(tokens: string[]) {
+    if (!tokens.length) return;
+
+    void db.run`
+      INSERT OR IGNORE INTO user_tokens (user_id, token, last_seen)
+      SELECT ${this.id}, value, unixepoch() FROM json_each(${JSON.stringify(tokens)})
+    `;
+  }
+
   public setOnline(playerId: number) {
     if (!Number.isSafeInteger(playerId) || playerId < 1) throw new Error(`Invalid player ID '${playerId}'.`);
     if (this.playerId === playerId) return;
-
-    getPlayerTokens(playerId).forEach(
-      (token) =>
-        db.run`INSERT OR IGNORE INTO user_tokens (user_id, token, last_seen) VALUES (${this.id}, ${token}, unixepoch())`,
-    );
 
     const player = Player.fromId(playerId);
 
