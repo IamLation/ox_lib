@@ -1,6 +1,7 @@
 import { sleep, waitFor } from "@overextended/ox_lib/utils";
 import { GetPlayerLicense, User } from "../classes/user/server";
 import { Character } from "classes/character";
+import Locale from "common/locale";
 
 interface ConnectionDeferrals {
   defer(): void;
@@ -22,12 +23,12 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
     failureReason = user.formatBanMessage();
 
     if (user.playerId) {
-      DropPlayer(user.playerId as any, "Your account signed in from a new location.");
+      DropPlayer(user.playerId as any, Locale("session.new_location"));
     }
   } catch (error) {
-    failureReason = "Unable to verify your account. Please try again.";
+    failureReason = Locale("session.verification_failed");
 
-    console.error(`Failed to check the connection for ${playerName} [${playerId}].`);
+    console.error(Locale("session.verification_error", playerName, playerId));
     console.log(error);
   }
 

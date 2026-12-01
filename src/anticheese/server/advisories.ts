@@ -1,3 +1,5 @@
+import Locale from "common/locale";
+
 const convars = [
   { name: "sv_stateBagStrictMode", recommended: true, default: false },
   { name: "sv_enableNetworkedSounds", recommended: false, default: false },
@@ -19,13 +21,11 @@ setTimeout(() => {
 
     if (value === recommended || (typeof recommended === "number" && value >= recommended)) continue;
 
-    const recommendation = typeof recommended === "number" ? "recommended minimum" : "recommended";
-    settings.push(`^3• ${name} ${value} ^2(${recommendation} ${recommended})`);
+    const key = typeof recommended === "number" ? "security.recommended_minimum" : "security.recommended_value";
+    settings.push(Locale(key, name, String(value), recommended));
   }
 
   if (!settings.length) return;
 
-  console.warn(`Found ${settings.length} unsafe convars values.^0
-${settings.join("\n")}
-^0See ^4https://docs.fivem.net/docs/server-manual/server-commands/^0 for details.`);
+  console.warn(Locale("security.unsafe_convars", settings.length, settings.join("\n")));
 }, 2000);

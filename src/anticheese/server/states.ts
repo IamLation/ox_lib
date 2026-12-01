@@ -1,3 +1,5 @@
+import Locale from "common/locale";
+
 /**
  * Removes players from the server if server-set only states are modified by the client.
  *
@@ -13,10 +15,8 @@ function validateEntityState(bag: string, key: string, value: unknown, reserved:
   if (!playerId) return;
 
   if (reserved) {
-    const msg = "Attempted to set invalid state.";
-
-    console.warn(`Dropping ${playerId} from server - ${msg.toLowerCase()}\n  - ${bag}.${key} = ${value}`);
-    DropPlayer(playerId as any, msg);
+    console.warn(Locale("security.invalid_state_log", playerId, bag, key, String(value)));
+    DropPlayer(playerId as any, Locale("security.invalid_state"));
   }
 }
 

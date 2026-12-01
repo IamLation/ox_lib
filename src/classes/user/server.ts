@@ -3,6 +3,7 @@ import { db, type UserRow } from "../../database/server/sqlite";
 import type { UserBan, UserBanFilter } from "@overextended/ox_lib/remote-class";
 import { Player, Remote, RemoteClassProvider } from "@overextended/ox_lib/index";
 import { SV_LAN } from "convars";
+import Locale from "common/locale";
 
 const banDateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "long",
@@ -200,20 +201,17 @@ export class User extends RemoteClassProvider {
     if (!latestBan) return;
 
     const issuedAt = banDateFormat.format(latestBan.banned_at * 1000);
-    const summary =
-      bans.length === 1
-        ? `You have been banned.\nBan issued on ${issuedAt} UTC.`
-        : `You have ${bans.length} active bans.\nMost recent ban issued on ${issuedAt} UTC.`;
+    const summary = bans.length === 1 ? Locale("ban.issued", issuedAt) : Locale("ban.multiple", bans.length, issuedAt);
 
     let expiresAt = 0;
 
     for (const ban of bans) {
-      if (ban.expires_at === null) return `${summary}\nYour ban is permanent.`;
+      if (ban.expires_at === null) return `${summary}\n${Locale("ban.permanent")}`;
 
       expiresAt = Math.max(expiresAt, ban.expires_at);
     }
 
-    return `${summary}\nYour ban expires on ${banDateFormat.format(expiresAt * 1000)} UTC.`;
+    return `${summary}\n${Locale("ban.expires", banDateFormat.format(expiresAt * 1000))}`;
   }
 
   @Remote
@@ -229,7 +227,7 @@ export class User extends RemoteClassProvider {
 
     if (!result.changes) throw new RangeError(`Ban duration for User<${this.id}> was invalid (received ${duration}).`);
 
-    if (this.playerId) DropPlayer(this.playerId as any, this.formatBanMessage() ?? "You have been banned.");
+    if (this.playerId) DropPlayer(this.playerId as any, this.formatBanMessage() ?? Locale("ban.notice"));
   }
 
   @Remote

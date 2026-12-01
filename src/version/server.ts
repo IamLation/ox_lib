@@ -1,5 +1,6 @@
 import { cache } from "@overextended/ox_lib/cache";
 import semver from "semver";
+import Locale from "common/locale";
 
 function normalizeRange(version = "") {
   const trimmed = version.trim();
@@ -20,20 +21,20 @@ function checkResourceDependencies(resource: string) {
     const range = normalizeRange(version);
 
     if (!dependency || !range) {
-      errors.push(`Resource '${resource}' depends on invalid semver syntax (received ${metadata}).`);
+      errors.push(Locale("dependencies.invalid_range", resource, metadata));
       continue;
     }
 
     const currentVersion = GetResourceMetadata(dependency, "version", 0);
 
     if (!semver.valid(currentVersion)) {
-      errors.push(`Resource '${dependency}' version is not valid semver syntax (received ${currentVersion}).`);
+      errors.push(Locale("dependencies.invalid_version", dependency, String(currentVersion)));
       continue;
     }
 
     if (!semver.satisfies(currentVersion, range)) {
       errors.push(
-        `Resource '${dependency}' v${currentVersion} does not satisfy version requirement for '${resource}' (expects ${semver.validRange(range)}).`,
+        Locale("dependencies.incompatible_version", dependency, currentVersion, resource, semver.validRange(range)),
       );
       continue;
     }
