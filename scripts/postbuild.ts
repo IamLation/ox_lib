@@ -1,4 +1,5 @@
-import { cp, readFile, writeFile, access } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import fg from "fast-glob";
 import { dirname, extname } from "node:path";
 import type Package from "../package.json";
@@ -123,15 +124,13 @@ client_script 'dist/client.js'
 server_script 'dist/dummy.js'
 `;
 
-  try {
-    await access("./web");
-
+  if (existsSync("./web")) {
     if (!watch) await $`nub run webbuild`;
 
-    files.push(...(await generateDirectoryGlobs("web/build", true)));
+    files.push(...(await generateDirectoryGlobs("dist/web", true)));
 
-    body += `\nui_page 'web/build/index.html'\n`;
-  } catch {}
+    body += `\nui_page 'dist/web/index.html'\n`;
+  }
 
   body += reduceArray("files", files);
 
