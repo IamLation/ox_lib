@@ -1,16 +1,21 @@
 import { Vector3 } from '../../vector';
 import { context } from '../..';
 import { uuid } from '../../uuid';
+import type { Ped } from '../Ped';
+import type { Player } from '../Player';
+import type { Prop } from '../Prop';
+import type { Vehicle } from '../Vehicle';
 
 const isServer = context === 'server';
 const allowStateBagReplication = isServer || !GetConvarBool('sv_stateBagStrictMode', false);
 
 type EntityCache = Map<number, WeakRef<GameEntity>>;
+type EntityClass = typeof Ped | typeof Player | typeof Prop | typeof Vehicle;
 
-const instancesByClass = new WeakMap<object, EntityCache>();
-const instanceRegistry = new FinalizationRegistry<{ instances: EntityCache; handle: number; ref: WeakRef<GameEntity> }>(
-  ({ instances, handle, ref }) => {
-    if (instances.get(handle) === ref) instances.delete(handle);
+const instancesByClass = new WeakMap<EntityClass, EntityCache>();
+const instanceRegistry = new FinalizationRegistry<{ instances: EntityCache; key: number; ref: WeakRef<GameEntity> }>(
+  ({ instances, key, ref }) => {
+    if (instances.get(key) === ref) instances.delete(key);
   },
 );
 
@@ -21,7 +26,7 @@ enum StateBagReplication {
   SYNCED = 2,
 }
 
-export abstract class GameEntity {
+export class GameEntity {
   #handle: number = 0;
   #identity: string | number | undefined;
   readonly type: string = '';
@@ -29,15 +34,23 @@ export abstract class GameEntity {
   readonly netId: number = 0;
   protected statebag: string = '';
 
-  /** Returns a cached wrapper for an existing entity handle. */
-  public static fromHandle<T extends GameEntity>(this: new (handle: number) => T, handle: number): T {
-    let instances = instancesByClass.get(this);
+  /**
+   * Gets or creates a wrapper by handle. `Player` looks up the ped's server ID.
+   * @throws If the handle passed to `Player.fromHandle` is invalid or belongs to a non-player ped.
+   */
+  public static fromHandle<T extends EntityClass>(this: T, handle: number): T['prototype'] {
+    if ('fromId' in this) {
+      if (!IsPedAPlayer(handle)) {
+        throw new Error(`Entity handle ${handle} does not identify a player ped.`);
+      }
 
-    if (!instances) {
-      instances = new Map();
-      instancesByClass.set(this, instances);
+      const serverId = isServer
+        ? NetworkGetEntityOwner(handle)
+        : GetPlayerServerId(NetworkGetPlayerIndexFromPed(handle));
+      return (this as any).fromId(serverId);
     }
 
+    const instances = this.getCache();
     const cached = instances.get(handle)?.deref();
 
     if (cached instanceof this && cached.handle === handle && cached.isValid()) return cached;
@@ -45,12 +58,30 @@ export abstract class GameEntity {
     instances.delete(handle);
 
     const entity = new this(handle);
-    const ref = new WeakRef(entity);
-
-    instances.set(handle, ref);
-    instanceRegistry.register(entity, { instances, handle, ref });
+    this.cacheInstance(handle, entity);
 
     return entity;
+  }
+
+  /** Gets or creates the class's weak cache. */
+  protected static getCache(this: EntityClass) {
+    let instances = instancesByClass.get(this);
+
+    if (!instances) {
+      instances = new Map();
+      instancesByClass.set(this, instances);
+    }
+
+    return instances;
+  }
+
+  /** Caches an instance by handle or player server ID. */
+  protected static cacheInstance(this: EntityClass, key: number, entity: GameEntity) {
+    const ref = new WeakRef(entity);
+    const instances = this.getCache();
+
+    instances.set(key, ref);
+    instanceRegistry.register(entity, { instances, key, ref });
   }
 
   /** Writes entity state, requesting server validation for synced values and strict client replication. */

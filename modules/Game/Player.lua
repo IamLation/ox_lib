@@ -21,15 +21,9 @@ local Character = isServer and require 'Ox.Character' or nil
 ---@field create nil
 local Player = Class('Player', Ped)
 Player.type = Player.__name
-Player.fromHandle = Ped.bindFromHandle(Player)
 
-local players = setmetatable({}, {
-    __mode = 'v',
-    __index = function(self, key)
-        self[key] = Player:new(key)
-        return self[key]
-    end
-})
+---Looks up a player by ped handle. Invalid handles and non-player peds raise an error.
+Player.fromHandle = Ped.bindFromHandle(Player)
 
 local stateChangeHandlers = {}
 
@@ -48,7 +42,7 @@ local function triggerStateChangeHandlers(bag, key, value)
 
     if not handlers then return end
 
-    local player = players[serverId]
+    local player = Player.fromId(serverId)
     local old = GetStateBagValue(bag, key)
     local subscriptions = table.clone(handlers.subscriptions)
 
@@ -61,19 +55,27 @@ local function triggerStateChangeHandlers(bag, key, value)
     end
 end
 
----Returns a cached player instance or creates a new one.
----@param netId number
+---Returns or creates a cached player instance.
+---@param netId number Use -1 for the local client player or first server player.
 ---@return Player
 function Player.fromId(netId)
     if netId == -1 then netId = isServer and tonumber(GetPlayerFromIndex(0)) or cache.serverId end
 
-    return players[netId]
+    local instances = Player:getCache()
+    local player = instances[netId]
+
+    if player then return player end
+
+    player = Player:new(netId)
+    instances[netId] = player
+
+    return player
 end
 
 ---@param key string
 ---@param handler fun(player: Player, key: string, value?: unknown, old?: unknown)
 ---@return fun() unsubscribe
----Registers a player state callback and returns a function that unsubscribes it.
+---Subscribes to a player state key.
 function Player.on(key, handler)
     local handlers = stateChangeHandlers[key]
 

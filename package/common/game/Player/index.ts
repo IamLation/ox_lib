@@ -2,8 +2,6 @@ import { context } from '../..';
 import { Ped } from '../Ped';
 
 const isServer = context === 'server';
-const players = new Map<number, WeakRef<Player>>();
-const registry = new FinalizationRegistry((id: number) => players.delete(id));
 
 type StateChangeHandler<T = any> = (player: Player, key: string, value?: T, old?: T) => void;
 
@@ -43,10 +41,9 @@ function triggerStateChangeHandlers(bag: string, key: string, value: unknown) {
 
   const player = Player.fromId(serverId);
   const old = GetStateBagValue(bag, key);
-  const subscriptions = [...handlers.subscriptions];
 
-  for (const subscription of subscriptions) {
-    if (handlers.subscriptions.has(subscription)) subscription.cb(player, key, value, old);
+  for (const subscription of handlers.subscriptions.values()) {
+    subscription.cb(player, key, value, old);
   }
 }
 
@@ -58,25 +55,24 @@ export class Player extends Ped {
   static readonly Local = (isServer ? null : this.fromId(-1))!;
 
   /**
-   * Returns a cached player instance or creates a new one.
+   * Gets or creates a player by server ID, even out of scope.
+   * `-1` selects the local client player or first server player.
    */
   public static fromId(netId: number) {
     if (netId === -1) netId = isServer ? Number(GetPlayerFromIndex(0)) : GetPlayerServerId(PlayerId());
 
-    let player = players.get(netId)?.deref();
+    const instances = Player.getCache();
+    const cached = instances.get(netId)?.deref();
 
-    if (!player) {
-      player = new Player(netId);
-      const ref = new WeakRef(player);
+    if (cached) return cached as Player;
 
-      players.set(netId, ref);
-      registry.register(player, netId, ref);
-    }
+    const player = new Player(netId);
+    Player.cacheInstance(netId, player);
 
     return player;
   }
 
-  /** Registers a player state callback and returns a function that unsubscribes it. */
+  /** Subscribes to a player state key and returns an unsubscribe function. */
   public static on<T = unknown>(key: string, handler: StateChangeHandler<T>): () => void {
     let handlers = stateChangeHandlers.get(key);
 

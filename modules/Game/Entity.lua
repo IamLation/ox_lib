@@ -35,14 +35,35 @@ function GameEntity:__index(index)
     return GameEntity[index]
 end
 
-local function fromHandle(self, handle)
-    local instances = instancesByClass[self]
+---Gets or creates the class's weak cache.
+---@protected
+---@generic T : GameEntity
+---@param class T
+---@return table<number, T>
+function GameEntity.getCache(class)
+    local instances = instancesByClass[class]
 
     if not instances then
         instances = setmetatable({}, { __mode = 'v' })
-        instancesByClass[self] = instances
+        instancesByClass[class] = instances
     end
 
+    return instances
+end
+
+local function fromHandle(self, handle)
+    if self.fromId then
+        if not IsPedAPlayer(handle) then
+            error(('Entity handle %s does not identify a player ped.'):format(handle))
+        end
+
+        local serverId = isServer and NetworkGetEntityOwner(handle)
+            or GetPlayerServerId(NetworkGetPlayerIndexFromPed(handle))
+
+        return self.fromId(serverId)
+    end
+
+    local instances = self:getCache()
     local entity = instances[handle]
 
     if entity and entity.handle == handle and entity:isValid() then return entity end
@@ -54,7 +75,7 @@ local function fromHandle(self, handle)
     return entity
 end
 
----Binds a class's cached entity lookup.
+---Binds the class's cached handle lookup.
 ---@generic T : GameEntity
 ---@param class T
 ---@return fun(handle: number): T
