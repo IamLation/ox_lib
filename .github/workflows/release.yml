@@ -28,7 +28,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             version="$GITHUB_REF_NAME"
           else
-            version="v$(grep -oP "^version\s+'\K[^']+" fxmanifest.lua)"
+            version="v$(node -p "require('./package/package.json').version")"
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -58,35 +58,49 @@ jobs:
     steps:
       - name: Get latest code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Checkout cfxlua-require
         uses: actions/checkout@v4
         with:
           repository: overextended/cfxlua-require
           path: cfxlua-require
+          persist-credentials: false
 
       - name: Install zip
         run: sudo apt install zip
 
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup Nub.js
+        uses: nubjs/setup-nub@v0
         with:
-          bun-version: latest
+          node-version: "24"
+
+      - name: Set release version
+        run: node .github/actions/bump-package-version.js
+        env:
+          TGT_RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+
+      - name: Install project dependencies
+        run: nub install --frozen-lockfile
+
+      - name: Install package dependencies
+        run: nub install --frozen-lockfile
+        working-directory: package
 
       - name: Install web dependencies
-        run: bun install --frozen-lockfile
+        run: nub install --frozen-lockfile
         working-directory: web
 
-      - name: Run web build script
-        run: bun run build
-        working-directory: web
+      - name: Run build script
+        run: nub run build
 
       - name: Bundle files
         run: |
-          mkdir -p ./temp/ox_lib/web
+          test -f ./dist/web/index.html
+          mkdir -p ./temp/ox_lib
           cp ./{LICENSE,README.md,fxmanifest.lua,init.lua,require.lua} ./temp/ox_lib
-          cp -r ./{imports,resource,locales,modules} ./temp/ox_lib
-          cp -r ./web/build ./temp/ox_lib/web/
+          cp -r ./{imports,resource,locales,modules,dist} ./temp/ox_lib
           rsync -a --exclude='.git/' ./cfxlua-require/ ./temp/cfxlua-require/
           cd ./temp && zip -r ../ox_lib.zip ./ox_lib ./cfxlua-require
 

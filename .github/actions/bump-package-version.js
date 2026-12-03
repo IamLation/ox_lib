@@ -1,6 +1,18 @@
-const packageJson = await Bun.file('./package/package.json').json();
+import { readFile, writeFile } from "node:fs/promises";
 
-const newVersion = process.env.TGT_RELEASE_VERSION;
-packageJson.version = newVersion.replace('v', '');
+const tag = process.env.TGT_RELEASE_VERSION;
+const releaseTag =
+  /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const match = tag?.match(releaseTag);
 
-await Bun.write('./package/package.json', JSON.stringify(packageJson, null, 2));
+if (!match || match[1]?.split(".").some((identifier) => /^0\d+$/.test(identifier))) {
+  throw new Error(`Invalid release tag: ${tag}`);
+}
+
+const version = tag.slice(1);
+
+for (const path of ["./package.json", "./package/package.json"]) {
+  const manifest = JSON.parse(await readFile(path, "utf8"));
+  manifest.version = version;
+  await writeFile(path, `${JSON.stringify(manifest, null, 2)}\n`);
+}

@@ -9,6 +9,7 @@
 local _registerCommand = RegisterCommand
 local Vehicle = require 'Ox.Game.Vehicle'
 local Prop = require 'Ox.Game.Prop'
+local GameEntity = require 'Ox.Game.Entity'
 
 ---@param commandName string
 ---@param callback fun(source, args, raw)
@@ -47,14 +48,13 @@ AddStateBagChangeHandler('ox_entity_setonground', '', function(bag, key, value)
         local entity = GetEntityFromStateBagName(bag)
 
         if entity ~= 0 then return entity end
-
     end, 'failed to get entity from statebag', 10000)
 
     lib.waitFor(function()
         return not IsEntityWaitingForWorldCollision(handle) and true or nil
     end)
 
-    local entity = IsEntityAVehicle(handle) and Vehicle:new(handle) or Prop:new(handle)
+    local entity = GameEntity.fromHandle(handle) --[[@as Prop | Vehicle]]
 
     if IsEntityInAir(handle) then
         local coords = GetEntityCoords(handle)

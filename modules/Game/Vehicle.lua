@@ -18,6 +18,12 @@ local isServer = lib.context == 'server'
 Vehicle = Class('Vehicle', GameEntity)
 Vehicle.type = Vehicle.__name
 
+---@param handle number
+---@return Vehicle
+function Vehicle.fromHandle(handle)
+    return GameEntity.fromHandle(handle, Vehicle)
+end
+
 ---@param model string | number
 ---@param x number
 ---@param y number
