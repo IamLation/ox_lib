@@ -252,6 +252,5 @@ export class GameEntity {
     if (!isServer) return;
 
     SetEntityRoutingBucket(this.handle, bucket);
-    this.set('bucket', bucket, 1);
   }
 }

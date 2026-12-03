@@ -250,7 +250,6 @@ function GameEntity:setRoutingBucket(bucket)
     if not isServer then return end
     ---@diagnostic disable-next-line: param-type-mismatch
     SetEntityRoutingBucket(self.handle, bucket)
-    self:set('bucket', bucket, 1)
 end
 
 return GameEntity

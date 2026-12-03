@@ -18,8 +18,7 @@ let Character: typeof import('../../../server/remote-class').Character;
 
 if (isServer) {
   (async () => {
-    User = await import('../../../server/remote-class').then((m) => m.User);
-    Character = await import('../../../server/remote-class').then((m) => m.Character);
+    ({ User, Character } = await import('../../../server/remote-class'));
   })();
 }
 
@@ -152,6 +151,5 @@ export class Player extends Ped {
     if (!isServer) return;
 
     SetPlayerRoutingBucket(this.playerId as unknown as string, bucket);
-    this.set('bucket', bucket, 1);
   }
 }

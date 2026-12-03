@@ -176,7 +176,6 @@ function Player:setRoutingBucket(bucket)
 
     ---@diagnostic disable-next-line: param-type-mismatch
     SetPlayerRoutingBucket(self.playerId, bucket)
-    self:set('bucket', bucket, 1)
 end
 
 if not isServer then

@@ -6,6 +6,7 @@ import "session";
 import "classes/character";
 import "classes/user";
 import "framework";
+import "states";
 import { Player } from "@overextended/ox_lib/game/Player";
 
 $DEBUG: {
