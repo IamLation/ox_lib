@@ -5,6 +5,10 @@ on:
     tags:
       - "v*.*.*"
 
+permissions:
+  id-token: write
+  contents: write
+
 env:
   TGT_RELEASE_VERSION: ${{ github.ref_name }}
 
@@ -12,8 +16,6 @@ jobs:
   create-release:
     if: github.actor_id != 278903378
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Install zip
         run: sudo apt install zip
