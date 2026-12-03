@@ -43,12 +43,12 @@ jobs:
           node-version: "24"
 
       - name: Bump package version
-        run: nub run .github/actions/bump-package-version.js
+        run: node .github/actions/bump-package-version.js
         env:
           TGT_RELEASE_VERSION: ${{ github.ref_name }}
 
       - name: Bump manifest version
-        run: nub run .github/actions/bump-manifest-version.js
+        run: node .github/actions/bump-manifest-version.js
         env:
           TGT_RELEASE_VERSION: ${{ github.ref_name }}
 
