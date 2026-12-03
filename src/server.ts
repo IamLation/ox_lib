@@ -1,6 +1,4 @@
 import "./common";
-import "./common/config";
-import "./common/locale";
 import "database";
 import "anticheese";
 import "version";
