@@ -3,6 +3,7 @@ import type { SQLInputValue, SQLOutputValue, StatementSync } from "node:sqlite";
 import { createLRU } from "lru.min";
 import { DatabaseSync } from "node:sqlite";
 import { cfxExport } from "@overextended/ox_lib/exports";
+import { DB_PATH } from "convars";
 
 export interface Row {
   [key: string]: SQLOutputValue;
@@ -53,7 +54,7 @@ class Connection {
   private connection: DatabaseSync;
 
   constructor(readOnly = false) {
-    this.connection = new DatabaseSync("ox.db", { readOnly });
+    this.connection = new DatabaseSync(DB_PATH, { readOnly });
 
     if (readOnly) {
       this.connection.exec(`
