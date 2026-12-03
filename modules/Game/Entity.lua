@@ -51,7 +51,17 @@ function GameEntity.getCache(class)
     return instances
 end
 
-local function fromHandle(self, handle)
+---@alias EntityClass GameEntity | Ped | Vehicle | Prop | Player
+
+---Gets or creates a wrapper by handle. Player looks up the ped's server ID.
+---@generic T : EntityClass
+---@overload fun(handle: number): EntityClass
+---@param handle number
+---@param class T
+---@return T
+function GameEntity.fromHandle(handle, class)
+    local self = class or GameEntity
+
     if self.fromId then
         if not IsPedAPlayer(handle) then
             error(('Entity handle %s does not identify a player ped.'):format(handle))
@@ -63,24 +73,28 @@ local function fromHandle(self, handle)
         return self.fromId(serverId)
     end
 
+    if self == GameEntity then
+        local entityType = GetEntityType(handle)
+
+        if entityType == 1 then
+            return require('Ox.Game.Ped').fromHandle(handle)
+        elseif entityType == 2 then
+            return require('Ox.Game.Vehicle').fromHandle(handle)
+        elseif entityType == 3 then
+            return require('Ox.Game.Prop').fromHandle(handle)
+        end
+    end
+
     local instances = self:getCache()
     local entity = instances[handle]
 
-    if entity and entity.handle == handle and entity:isValid() then return entity end
+    if entity and entity:isValid() then return entity end
 
     instances[handle] = nil
     entity = self:new(handle)
 
     instances[handle] = entity
     return entity
-end
-
----Binds the class's cached handle lookup.
----@generic T : GameEntity
----@param class T
----@return fun(handle: number): T
-function GameEntity.bindFromHandle(class)
-    return function(handle) return fromHandle(class, handle) end
 end
 
 ---@alias StateBagReplication

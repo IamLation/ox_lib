@@ -15,7 +15,12 @@ local isServer = lib.context == 'server'
 ---@field new PropConstructor
 Prop = Class('Prop', GameEntity)
 Prop.type = Prop.__name
-Prop.fromHandle = GameEntity.bindFromHandle(Prop)
+
+---@param handle number
+---@return Prop
+function Prop.fromHandle(handle)
+    return GameEntity.fromHandle(handle, Prop)
+end
 
 if isServer then
     ---@param model string | number

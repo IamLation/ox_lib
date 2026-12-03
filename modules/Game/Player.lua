@@ -8,6 +8,7 @@
 
 ---@meta Ox.Game.Player
 
+local GameEntity = require 'Ox.Game.Entity'
 local Ped = require 'Ox.Game.Ped'
 local isServer = lib.context == 'server'
 local User = isServer and require 'Ox.User' or nil
@@ -23,7 +24,11 @@ local Player = Class('Player', Ped)
 Player.type = Player.__name
 
 ---Looks up a player by ped handle. Invalid handles and non-player peds raise an error.
-Player.fromHandle = Ped.bindFromHandle(Player)
+---@param handle number
+---@return Player
+function Player.fromHandle(handle)
+    return GameEntity.fromHandle(handle, Player)
+end
 
 local stateChangeHandlers = {}
 

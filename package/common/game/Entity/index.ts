@@ -1,10 +1,6 @@
 import { Vector3 } from '../../vector';
 import { context } from '../..';
 import { uuid } from '../../uuid';
-import type { Ped } from '../Ped';
-import type { Player } from '../Player';
-import type { Prop } from '../Prop';
-import type { Vehicle } from '../Vehicle';
 
 const isServer = context === 'server';
 const allowStateBagReplication = isServer || !GetConvarBool('sv_stateBagStrictMode', false);
@@ -26,6 +22,20 @@ enum StateBagReplication {
   SYNCED = 2,
 }
 
+let Ped: typeof import('../Ped').Ped;
+let Player: typeof import('../Player').Player;
+let Prop: typeof import('../Prop').Prop;
+let Vehicle: typeof import('../Vehicle').Vehicle;
+
+(async () => {
+  [{ Ped }, { Player }, { Prop }, { Vehicle }] = await Promise.all([
+    import('../Ped'),
+    import('../Player'),
+    import('../Prop'),
+    import('../Vehicle'),
+  ]);
+})();
+
 export class GameEntity {
   #handle: number = 0;
   #identity: string | number | undefined;
@@ -38,7 +48,7 @@ export class GameEntity {
    * Gets or creates a wrapper by handle. `Player` looks up the ped's server ID.
    * @throws If the handle passed to `Player.fromHandle` is invalid or belongs to a non-player ped.
    */
-  public static fromHandle<T extends EntityClass>(this: T, handle: number): T['prototype'] {
+  public static fromHandle<T extends EntityClass>(this: T | typeof GameEntity, handle: number): T['prototype'] {
     if ('fromId' in this) {
       if (!IsPedAPlayer(handle)) {
         throw new Error(`Entity handle ${handle} does not identify a player ped.`);
@@ -50,15 +60,26 @@ export class GameEntity {
       return (this as any).fromId(serverId);
     }
 
-    const instances = this.getCache();
+    if (this === GameEntity) {
+      switch (GetEntityType(handle)) {
+        case 1:
+          return Ped.fromHandle(handle);
+        case 2:
+          return Vehicle.fromHandle(handle);
+        case 3:
+          return Prop.fromHandle(handle);
+      }
+    }
+
+    const instances = (this as T).getCache();
     const cached = instances.get(handle)?.deref();
 
-    if (cached instanceof this && cached.handle === handle && cached.isValid()) return cached;
+    if (cached?.isValid()) return cached as T['prototype'];
 
     instances.delete(handle);
 
-    const entity = new this(handle);
-    this.cacheInstance(handle, entity);
+    const entity = new (this as T)(handle);
+    (this as T).cacheInstance(handle, entity);
 
     return entity;
   }
