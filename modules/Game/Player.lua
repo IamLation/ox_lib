@@ -145,12 +145,12 @@ end
 
 ---Returns a remote class proxy for the player's user.
 function Player:getUser()
-    return User?.fromId(self:get('userId'))
+    return User?.fromId(self:get('ox_user_id'))
 end
 
 ---Returns a remote class proxy for the player's current character.
 function Player:getCharacter()
-    return Character?.fromId(self:get('charId'))
+    return Character?.fromId(self:get('ox_char_id'))
 end
 
 ---Streams and applies a model to the local player. Server calls return immediately.

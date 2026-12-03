@@ -68,8 +68,8 @@ export class Character extends RemoteClassProvider {
     Character.online.set(playerId, character);
 
     const player = Player.fromId(playerId);
-    player.sets("uuid", character.uuid);
-    player.setr("charId", character.id);
+    player.sets("ox_uuid", character.uuid);
+    player.setr("ox_char_id", character.id);
 
     emit("characterLoaded", playerId, user.id, character.id);
 
@@ -85,8 +85,8 @@ export class Character extends RemoteClassProvider {
 
     if (DoesPlayerExist(playerId as any)) {
       const player = Player.fromId(playerId);
-      player.sets("uuid", null);
-      player.setr("charId", null);
+      player.sets("ox_uuid", null);
+      player.sets("ox_char_id", null);
     }
 
     emit("characterUnloaded", playerId, character.userId, character.id);

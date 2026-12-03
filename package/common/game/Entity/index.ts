@@ -176,7 +176,7 @@ export class GameEntity {
 
     if (this.type === 'Player') {
       this.statebag = `player:${this.netId}`;
-      this.#identity = this.get<number>('userId');
+      this.#identity = this.get<number>('ox_user_id');
       return;
     }
 
@@ -212,7 +212,7 @@ export class GameEntity {
       if (netId !== this.netId) return false;
     }
 
-    const identity = this.get<string | number>(isPlayer ? 'userId' : 'ox_entity_identity');
+    const identity = this.get<string | number>(isPlayer ? 'ox_user_id' : 'ox_entity_identity');
 
     return identity === this.#identity;
   }

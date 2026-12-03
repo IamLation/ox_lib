@@ -122,12 +122,12 @@ export class Player extends Ped {
 
   /** Returns a remote class proxy for the player's user. */
   public getUser() {
-    return User?.fromId(this.get('userId')!);
+    return User?.fromId(this.get('ox_user_id')!);
   }
 
   /** Returns a remote class proxy for the player's current character. */
   public getCharacter() {
-    return Character?.fromId(this.get('charId')!);
+    return Character?.fromId(this.get('ox_char_id')!);
   }
 
   /** Streams and applies a model to the local player. Server calls return immediately. */

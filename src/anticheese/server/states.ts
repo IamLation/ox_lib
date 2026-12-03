@@ -5,7 +5,7 @@ import Locale from "common/locale";
  *
  * For servers not using `sv_stateBagStrictMode true`.
  */
-function validateEntityState(bag: string, key: string, value: unknown, reserved: number, replicated: boolean) {
+function secureState(bag: string, key: string, value: unknown, reserved: number, replicated: boolean) {
   if (!replicated) return;
 
   const playerId = bag.startsWith("player:")
@@ -20,6 +20,6 @@ function validateEntityState(bag: string, key: string, value: unknown, reserved:
   }
 }
 
-AddStateBagChangeHandler("uuid", "", validateEntityState);
-AddStateBagChangeHandler("userId", "", validateEntityState);
-AddStateBagChangeHandler("charId", "", validateEntityState);
+AddStateBagChangeHandler("ox_uuid", "", secureState);
+AddStateBagChangeHandler("ox_user_id", "", secureState);
+AddStateBagChangeHandler("ox_char_id", "", secureState);

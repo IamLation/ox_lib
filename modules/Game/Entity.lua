@@ -172,7 +172,7 @@ function GameEntity:setHandle(handle)
 
     if self.type == 'Player' then
         self.statebag = ('player:%s'):format(self.netId)
-        self.private.identity = self:get('userId')
+        self.private.identity = self:get('ox_user_id')
         return
     end
 
@@ -208,7 +208,7 @@ function GameEntity:isValid()
         if netId ~= self.netId then return false end
     end
 
-    local identity = self:get(isPlayer and 'userId' or 'ox_entity_identity')
+    local identity = self:get(isPlayer and 'ox_user_id' or 'ox_entity_identity')
 
     return identity == self.private.identity
 end

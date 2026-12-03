@@ -102,7 +102,7 @@ export class User extends RemoteClassProvider {
     User.active.set(user.license, user);
     User.playerIds.set(playerId, user);
 
-    player.setr("userId", user.id);
+    player.sets("ox_user_id", user.id);
 
     if (User.getOnline(playerId) === user) emit("userSessionStart", playerId, user.id);
 
