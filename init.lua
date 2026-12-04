@@ -240,7 +240,7 @@ else
 end
 
 ---https://github.com/citizenfx/fivem/pull/3590 (:
-if lib.context == 'client' and cache.game == 'fivem' and GetEntitiesInRadius(0.0, 0.0, 0.0, 0.0, 1, false, {}) == nil then
+if lib.context == 'client' and cache.game == 'fivem' and (not GetEntitiesInRadius or GetEntitiesInRadius(0.0, 0.0, 0.0, 0.0, 1, false, {}) == nil) then
     local pools = { 'CPed', 'CVehicle', 'CObject' }
 
     ---@param x number
