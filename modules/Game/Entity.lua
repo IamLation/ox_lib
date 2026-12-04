@@ -10,12 +10,13 @@
 
 local isServer = lib.context == 'server'
 local allowStateBagReplication = isServer or not GetConvarBool('sv_stateBagStrictMode', false)
+local instancesByClass = setmetatable({}, { __mode = 'k' })
 
 ---@class GameEntity : OxClass
 ---@field handle number The entity's script handle.
 ---@field netId number The entity's network id.
 ---@field type string
----@field protected private { handle: number }
+---@field protected private { handle: number, identity: number | string | nil }
 ---@field package new GameEntityConstructor
 local GameEntity = Class('GameEntity')
 
@@ -32,6 +33,68 @@ function GameEntity:__index(index)
     end
 
     return GameEntity[index]
+end
+
+---Gets or creates the class's weak cache.
+---@protected
+---@generic T : GameEntity
+---@param class T
+---@return table<number, T>
+function GameEntity.getCache(class)
+    local instances = instancesByClass[class]
+
+    if not instances then
+        instances = setmetatable({}, { __mode = 'v' })
+        instancesByClass[class] = instances
+    end
+
+    return instances
+end
+
+---@alias EntityClass GameEntity | Ped | Vehicle | Prop | Player
+
+---Gets or creates a wrapper by handle. Player looks up the ped's server ID.
+---@generic T : EntityClass
+---@overload fun(handle: number): EntityClass
+---@param handle number
+---@param class T
+---@return T
+function GameEntity.fromHandle(handle, class)
+    local self = class or GameEntity
+
+    if self.fromId then
+        if not IsPedAPlayer(handle) then
+            error(('Entity handle %s does not identify a player ped.'):format(handle))
+        end
+
+        local serverId = isServer and NetworkGetEntityOwner(handle)
+            or GetPlayerServerId(NetworkGetPlayerIndexFromPed(handle))
+
+        return self.fromId(serverId)
+    end
+
+    if self == GameEntity then
+        local entityType = GetEntityType(handle)
+
+        if entityType == 1 then
+            return require('Ox.Game.Ped').fromHandle(handle)
+        elseif entityType == 2 then
+            return require('Ox.Game.Vehicle').fromHandle(handle)
+        elseif entityType == 3 then
+            return require('Ox.Game.Prop').fromHandle(handle)
+        end
+    end
+
+    local instances = self:getCache()
+    local entity = instances[handle]
+
+    if entity and entity:isValid() then return entity end
+
+    instances[handle] = nil
+    entity = self:new(handle)
+
+    instances[handle] = entity
+    return entity
 end
 
 ---@alias StateBagReplication
@@ -105,16 +168,49 @@ function GameEntity:keys()
 end
 
 function GameEntity:setHandle(handle)
-    local isPlayer = self.type == 'Player'
-    local playerId = isPlayer and self --[[@as Player]].playerId
-
     self.private.handle = handle
-    self.netId = playerId and (isServer and playerId or GetPlayerServerId(playerId)) or NetworkGetNetworkIdFromEntity(handle)
-    self.statebag = self.netId == 0 and ('localEntity:%s'):format(handle) or (isPlayer and 'player:%s' or 'entity:%s'):format(self.netId)
 
-    if self.netId == 0 or (isServer and not isPlayer) then
+    if self.type == 'Player' then
+        self.statebag = ('player:%s'):format(self.netId)
+        self.private.identity = self:get('ox_user_id')
+        return
+    end
+
+    self.netId = NetworkGetNetworkIdFromEntity(handle)
+    self.statebag = self.netId == 0 and ('localEntity:%s'):format(handle) or ('entity:%s'):format(self.netId)
+
+    if self.netId == 0 or isServer then
         EnsureEntityStateBag(handle)
     end
+
+    local identity = self:get('ox_entity_identity')
+
+    if not identity then
+        identity = lib.uuid.generate()
+        self:set('ox_entity_identity', identity)
+    end
+
+    self.private.identity = identity
+end
+
+---Returns whether the original bound entity still exists at this handle.
+---@return boolean
+function GameEntity:isValid()
+    local handle = self.handle
+
+    if handle == 0 or not DoesEntityExist(handle) then return false end
+
+    local isPlayer = self.type == 'Player'
+
+    if not isPlayer then
+        local netId = (isServer or NetworkGetEntityIsNetworked(handle)) and NetworkGetNetworkIdFromEntity(handle) or 0
+
+        if netId ~= self.netId then return false end
+    end
+
+    local identity = self:get(isPlayer and 'ox_user_id' or 'ox_entity_identity')
+
+    return identity == self.private.identity
 end
 
 function GameEntity:getCoords()
@@ -154,7 +250,6 @@ function GameEntity:setRoutingBucket(bucket)
     if not isServer then return end
     ---@diagnostic disable-next-line: param-type-mismatch
     SetEntityRoutingBucket(self.handle, bucket)
-    self:set('bucket', bucket, 1)
 end
 
 return GameEntity

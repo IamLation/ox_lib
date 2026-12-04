@@ -23,6 +23,31 @@
       "top-right": "Top-right"
     }
   },
+  "session": {
+    "new_location": "Your account signed in from a new location.",
+    "verification_failed": "Unable to verify your account. Please try again.",
+    "verification_error": "Failed to check the connection for %s [%d]."
+  },
+  "ban": {
+    "notice": "You have been banned.",
+    "issued_on": "Ban issued on %s UTC.",
+    "issued": "${ban.notice}\n${ban.issued_on}",
+    "multiple": "You have %d active bans.\n${ban.issued_on}",
+    "permanent": "Your ban is permanent.",
+    "expires": "Your ban expires on %s UTC."
+  },
+  "security": {
+    "unsafe_convars": "Found %d unsafe convars values.^0\n%s\n^0See ^4https://docs.fivem.net/docs/server-manual/server-commands/^0 for details.",
+    "recommended_value": "^3• %s %s ^2(recommended %s)",
+    "recommended_minimum": "^3• %s %s ^2(recommended minimum %s)",
+    "invalid_state": "Attempted to set invalid state.",
+    "invalid_state_log": "Dropping %d from server - ${security.invalid_state}\n  - %s.%s = %s"
+  },
+  "dependencies": {
+    "invalid_range": "Resource '%s' depends on invalid semver syntax (received %s).",
+    "invalid_version": "Resource '%s' version is not valid semver syntax (received %s).",
+    "incompatible_version": "Resource '%s' v%s does not satisfy version requirement for '%s' (expects %s)."
+  },
   "open_radial_menu": "Open radial menu",
   "cancel_progress": "Cancel current progress bar",
   "txadmin_announcement": "Server announcement by %s",

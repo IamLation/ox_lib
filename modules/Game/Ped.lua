@@ -16,6 +16,12 @@ local isServer = lib.context == 'server'
 local Ped = Class('Ped', GameEntity)
 Ped.type = Ped.__name
 
+---@param handle number
+---@return Ped
+function Ped.fromHandle(handle)
+    return GameEntity.fromHandle(handle, Ped)
+end
+
 ---@param model string | number
 ---@param x number
 ---@param y number
