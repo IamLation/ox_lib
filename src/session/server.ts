@@ -2,6 +2,7 @@ import { sleep, waitFor } from "@overextended/ox_lib/utils";
 import { GetPlayerLicense, User } from "../classes/user/server";
 import { Character } from "classes/character";
 import Locale from "common/locale";
+import { Player } from "@overextended/ox_lib/index";
 import { framework } from "framework/common";
 
 interface ConnectionDeferrals {
@@ -22,10 +23,6 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
     user.addTokens(getPlayerTokens(playerId));
 
     failureReason = user.formatBanMessage();
-
-    if (user.playerId) {
-      DropPlayer(user.playerId as any, Locale("session.new_location"));
-    }
   } catch (error) {
     failureReason = Locale("session.verification_failed");
 
@@ -48,10 +45,19 @@ on("playerJoining", async () => {
     if (GetPlayerPed(playerId as any)) return true;
   }, 1000).catch(() => false);
 
-  if (joined) User.setOnline(playerId);
+  if (!joined || User.getOnline(playerId)) return;
+
+  User.setOnline(playerId);
+
+  if (!framework.name) Character.setOnline(playerId, -1);
 });
 
-on("playerDropped", () => User.setOffline(source));
+on("playerDropped", () => {
+  const playerId = source;
+
+  User.setOffline(playerId);
+  Character.setOffline(playerId);
+});
 
 setTimeout(() => {
   for (const id of getPlayers()) {
@@ -59,8 +65,15 @@ setTimeout(() => {
 
     if (User.getOnline(playerId)) continue;
 
-    User.setOnline(playerId);
+    const charId = Player.fromId(playerId).get<number>("ox_char_id") ?? (framework.name ? undefined : -1);
 
-    if (framework.name) Character.setOnline(playerId, -1);
+    try {
+      User.setOnline(playerId);
+
+      if (charId) Character.setOnline(playerId, charId);
+    } catch (err) {
+      console.error(err);
+      DropPlayer(playerId as any, Locale("session.verification_failed"));
+    }
   }
 }, 500);

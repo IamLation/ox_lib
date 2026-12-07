@@ -24,7 +24,6 @@
     }
   },
   "session": {
-    "new_location": "Your account signed in from a new location.",
     "verification_failed": "Unable to verify your account. Please try again.",
     "verification_error": "Failed to check the connection for %s [%d]."
   },

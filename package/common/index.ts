@@ -1,3 +1,5 @@
+import { context } from './utils';
+
 export * from './cache';
 export * from './game/Entity';
 export * from './game/Prop';
@@ -15,6 +17,8 @@ export * from './vector';
 export * from './geometry';
 export * from './grid';
 export * from './remote-class';
+
+export const isEnhanced = context === 'server' ? GetConvar('gamename', '') === 'gta5enhanced' : IsGameEnhancedVersion();
 
 export interface VehicleProperties {
   model?: string;

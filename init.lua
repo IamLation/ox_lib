@@ -10,6 +10,7 @@ local resourceName = GetCurrentResourceName()
 local lib = {
     name = debug.getinfo(1, 'S').source:match('^@@([^/]+)/.+'),
     context = IsDuplicityVersion() and 'server' or 'client',
+    isEnhanced = IsGameEnhancedVersion and IsGameEnhancedVersion() or GetConvar('gamename', '') == 'gta5enhanced'
 }
 
 if resourceName == lib.name then return end

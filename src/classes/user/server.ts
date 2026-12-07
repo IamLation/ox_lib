@@ -2,7 +2,7 @@ import { KvpStore } from "../../database/server/kvp";
 import { db, type UserRow } from "../../database/server/sqlite";
 import type { UserBan, UserBanFilter } from "@overextended/ox_lib/remote-class";
 import { Player, Remote, RemoteClassProvider } from "@overextended/ox_lib/index";
-import { SV_LAN } from "convars";
+import { MIN_BAN_TOKEN_MATCHES, SV_LAN } from "convars";
 import Locale from "common/locale";
 
 const banDateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -15,7 +15,9 @@ const banUserIdsSql = `
   SELECT ?1
   UNION ALL
   SELECT user_id FROM user_tokens
-  WHERE token IN (SELECT token FROM user_tokens WHERE user_id = ?1)
+  WHERE user_id != ?1 AND token IN (SELECT token FROM user_tokens WHERE user_id = ?1)
+  GROUP BY user_id
+  HAVING COUNT(*) >= ?2
 `;
 
 export function GetPlayerLicense(playerId: string | number) {
@@ -35,7 +37,6 @@ export function GetPlayerLicense(playerId: string | number) {
  * A persistent account associated with a player's game license.
  */
 export class User extends RemoteClassProvider {
-  private static active = new Map<string, User>();
   private static playerIds = new Map<number, User>();
   private static kvp = new KvpStore("user");
 
@@ -56,10 +57,6 @@ export class User extends RemoteClassProvider {
   }
 
   static fromLicense(license: string) {
-    const active = User.active.get(license);
-
-    if (active) return active;
-
     const id = db.get<{ id: number }>`SELECT id FROM user WHERE license = ${license}`?.id;
 
     return (id ? User.getCached(id) : undefined) ?? User.load(license);
@@ -87,19 +84,8 @@ export class User extends RemoteClassProvider {
     if (online) return online;
 
     const user = User.fromLicense(GetPlayerLicense(playerId));
-
-    if (user.playerId) User.setOffline(user.playerId);
-
-    if (User.getOnline(playerId) === user) return user;
-
-    if (user.playerId || User.getOnline(playerId)) {
-      throw new Error(`Session changed while setting User<${user.id}> online for player ${playerId}.`);
-    }
-
     const player = Player.fromId(playerId);
 
-    user.playerId = playerId;
-    User.active.set(user.license, user);
     User.playerIds.set(playerId, user);
 
     player.sets("ox_user_id", user.id);
@@ -114,8 +100,6 @@ export class User extends RemoteClassProvider {
 
     if (!user) return;
 
-    delete user.playerId;
-    User.active.delete(user.license);
     User.playerIds.delete(playerId);
 
     emit("userSessionEnd", playerId, user.id);
@@ -125,7 +109,6 @@ export class User extends RemoteClassProvider {
   public readonly id: number;
   @Remote
   public readonly license: string;
-  public playerId?: number;
 
   private constructor(license: string, id: number) {
     super();
@@ -167,6 +150,7 @@ export class User extends RemoteClassProvider {
       ) AS banned
       `,
       this.id,
+      MIN_BAN_TOKEN_MATCHES,
     );
 
     return result?.banned === 1;
@@ -184,11 +168,12 @@ export class User extends RemoteClassProvider {
       `
       SELECT user_id, reason, banned_at, expires_at FROM user_bans
       WHERE user_id IN (${banUserIdsSql})
-        AND (?2 = 0 OR expires_at IS NULL OR expires_at > unixepoch())
+        AND (?3 = 0 OR expires_at IS NULL OR expires_at > unixepoch())
       ORDER BY banned_at DESC, rowid DESC
-      LIMIT ?3
+      LIMIT ?4
       `,
       this.id,
+      MIN_BAN_TOKEN_MATCHES,
       filter === "active" ? 1 : 0,
       limit,
     );
@@ -226,8 +211,13 @@ export class User extends RemoteClassProvider {
     `;
 
     if (!result.changes) throw new RangeError(`Ban duration for User<${this.id}> was invalid (received ${duration}).`);
+    if (!User.playerIds.size) return;
 
-    if (this.playerId) DropPlayer(this.playerId as any, this.formatBanMessage() ?? Locale("ban.notice"));
+    const message = this.formatBanMessage() ?? Locale("ban.notice");
+
+    for (const [playerId, user] of User.playerIds) {
+      if (user === this) DropPlayer(playerId as any, message);
+    }
   }
 
   @Remote

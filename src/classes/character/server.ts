@@ -12,7 +12,7 @@ import { User } from "../user/server";
  */
 export class Character extends RemoteClassProvider {
   private static kvp = new KvpStore("character", "char_id");
-  private static online = new Map<number, Character>();
+  private static playerIds = new Map<number, Character>();
 
   static override fromId(charId: string | number) {
     if (!charId) throw new Error(`Invalid Character identifier '${charId}'.`);
@@ -59,13 +59,23 @@ export class Character extends RemoteClassProvider {
 
     if (character?.userId !== user.id) throw new Error(`User<${user.id}> does not own Character<${id}>.`);
 
-    const previous = Character.online.get(playerId);
+    const previous = Character.playerIds.get(playerId);
 
     if (previous === character) return character;
-    if (previous) Character.setOffline(playerId);
-    if (User.getOnline(playerId) !== user || Character.online.has(playerId)) return null;
 
-    Character.online.set(playerId, character);
+    if (character.playerId) {
+      throw new Error(`Character<${character.id}> is already active for player ${character.playerId}.`);
+    }
+
+    if (previous) Character.setOffline(playerId);
+    if (User.getOnline(playerId) !== user || Character.playerIds.has(playerId)) return null;
+
+    if (character.playerId) {
+      throw new Error(`Character<${character.id}> is already active for player ${character.playerId}.`);
+    }
+
+    character.playerId = playerId;
+    Character.playerIds.set(playerId, character);
 
     const player = Player.fromId(playerId);
     player.sets("ox_uuid", character.uuid);
@@ -77,11 +87,12 @@ export class Character extends RemoteClassProvider {
   }
 
   static setOffline(playerId: number) {
-    const character = Character.online.get(playerId);
+    const character = Character.playerIds.get(playerId);
 
     if (!character) return;
 
-    Character.online.delete(playerId);
+    Character.playerIds.delete(playerId);
+    delete character.playerId;
 
     if (DoesPlayerExist(playerId as any)) {
       const player = Player.fromId(playerId);
@@ -122,6 +133,7 @@ export class Character extends RemoteClassProvider {
   public readonly userId: number;
   @Remote
   public readonly uuid: string;
+  public playerId?: number;
 
   private constructor(id: number, userId: number, uuid: string) {
     super();
@@ -144,7 +156,3 @@ export class Character extends RemoteClassProvider {
 Character.register();
 
 on("userSessionEnd", Character.setOffline);
-
-if (!framework.name) {
-  on("userSessionStart", (playerId: number) => Character.setOnline(playerId, -1));
-}
