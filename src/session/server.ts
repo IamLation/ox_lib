@@ -4,6 +4,7 @@ import { Character } from "classes/character";
 import Locale from "common/locale";
 import { Player } from "@overextended/ox_lib/index";
 import { framework } from "framework/common";
+import { BAN_SYSTEM, USER_SYSTEM } from "convars";
 
 interface ConnectionDeferrals {
   defer(): void;
@@ -11,6 +12,8 @@ interface ConnectionDeferrals {
 }
 
 on("playerConnecting", async (playerName: string, _setKickReason: () => void, deferrals: ConnectionDeferrals) => {
+  if (!USER_SYSTEM) return;
+
   const playerId = source;
 
   deferrals.defer();
@@ -22,7 +25,7 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
     const user = User.fromLicense(GetPlayerLicense(playerId));
     user.addTokens(getPlayerTokens(playerId));
 
-    failureReason = user.formatBanMessage();
+    if (BAN_SYSTEM) failureReason = user.formatBanMessage();
   } catch (error) {
     failureReason = Locale("session.verification_failed");
 
@@ -36,6 +39,8 @@ on("playerConnecting", async (playerName: string, _setKickReason: () => void, de
 });
 
 on("playerJoining", async () => {
+  if (!USER_SYSTEM) return;
+
   const playerId = source;
 
   await sleep(20000);
@@ -53,6 +58,8 @@ on("playerJoining", async () => {
 });
 
 on("playerDropped", () => {
+  if (!USER_SYSTEM) return;
+
   const playerId = source;
 
   User.setOffline(playerId);
@@ -60,6 +67,8 @@ on("playerDropped", () => {
 });
 
 setTimeout(() => {
+  if (!USER_SYSTEM) return;
+
   for (const id of getPlayers()) {
     const playerId = +id;
 

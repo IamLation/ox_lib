@@ -2,7 +2,7 @@ import { KvpStore } from "../../database/server/kvp";
 import { db, type UserRow } from "../../database/server/sqlite";
 import type { UserBan, UserBanFilter } from "@overextended/ox_lib/remote-class";
 import { Player, Remote, RemoteClassProvider } from "@overextended/ox_lib/index";
-import { MIN_BAN_TOKEN_MATCHES, SV_LAN } from "convars";
+import { BAN_SYSTEM, MIN_BAN_TOKEN_MATCHES, SV_LAN, USER_SYSTEM } from "convars";
 import Locale from "common/locale";
 
 const banDateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -141,6 +141,8 @@ export class User extends RemoteClassProvider {
 
   @Remote
   public isBanned() {
+    if (!BAN_SYSTEM) return false;
+
     const result = db.get<{ banned: number }>(
       `
       SELECT EXISTS (
@@ -158,6 +160,8 @@ export class User extends RemoteClassProvider {
 
   @Remote
   public getBans(filter: UserBanFilter | number = "all") {
+    if (!BAN_SYSTEM) return [];
+
     if (filter !== "all" && filter !== "active" && !(typeof filter === "number" && Number.isSafeInteger(filter))) {
       throw new TypeError("Expected 'all', 'active', or a whole-number ban record limit.");
     }
@@ -179,7 +183,7 @@ export class User extends RemoteClassProvider {
     );
   }
 
-  public formatBanMessage(): string | undefined {
+  public formatBanMessage() {
     const bans = this.getBans("active");
     const [latestBan] = bans;
 
@@ -201,6 +205,8 @@ export class User extends RemoteClassProvider {
 
   @Remote
   public ban(duration: string | null = null, reason: string | null = null) {
+    if (!BAN_SYSTEM) return false;
+
     const result = db.run`
       WITH ban_times AS (
         SELECT unixepoch() AS banned_at, unixepoch('now', ${duration}) AS expires_at
@@ -218,10 +224,14 @@ export class User extends RemoteClassProvider {
     for (const [playerId, user] of User.playerIds) {
       if (user === this) DropPlayer(playerId as any, message);
     }
+
+    return true;
   }
 
   @Remote
   public unban() {
+    if (!BAN_SYSTEM) return false;
+
     const result = db.run`
       UPDATE user_bans
       SET expires_at = unixepoch()
@@ -233,4 +243,4 @@ export class User extends RemoteClassProvider {
   }
 }
 
-User.register();
+if (USER_SYSTEM) User.register();

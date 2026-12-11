@@ -9,6 +9,12 @@ import "framework";
 import "states";
 import { Player } from "@overextended/ox_lib/game/Player";
 
+process.removeAllListeners("warning").on("warning", (err) => {
+  if (err.name !== "ExperimentalWarning" && !err.message.includes("SQLite")) {
+    console.warn(err);
+  }
+});
+
 $DEBUG: {
   on("userSessionStart", (playerId: number, userId: number) => {
     console.debug(`Player<${playerId}> has loaded User<${userId}>.`);

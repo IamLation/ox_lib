@@ -6,6 +6,7 @@ import { framework } from "framework/common";
 import { KvpStore } from "../../database/server/kvp";
 import { db, type CharacterRow } from "../../database/server/sqlite";
 import { User } from "../user/server";
+import { USER_SYSTEM } from "convars";
 
 /**
  * A persistent identity associated with a user. Multiple characters can exist for a single user.
@@ -153,6 +154,8 @@ export class Character extends RemoteClassProvider {
   }
 }
 
-Character.register();
+if (USER_SYSTEM) {
+  Character.register();
 
-on("userSessionEnd", Character.setOffline);
+  on("userSessionEnd", Character.setOffline);
+}

@@ -22,6 +22,7 @@ const config: Record<string, UserConfig> = {
     platform: "browser",
     target: "es2023",
     format: "iife",
+    clean: ["!./dist/{server,web}"],
   },
 
   server: {
